@@ -1,0 +1,229 @@
+<?xml version="1.0"?>
+<!--
+  Midea M7 Pro Robot — URDF Tanımı
+  Kaynak: /oem/product/config.ini robot parametrelerinden türetildi
+  
+  Bilinen değerler (config.ini'den):
+    - motion_plan_radius = 170 mm  → robot yarıçapı
+    - m7_wheel_distance  = 0.2342 m → tekerlek merkezi arası
+    - m7_transform_y     = 80 mm   → lidar Y ofseti (ileri)
+    - m7_transform_theta = 36.0°   → lidar açısal ofseti
+    - wheel_radius       = ~0.036 m (tahmini, doğrulanmalı)
+-->
+<robot name="midea_m7_pro">
+
+  <!-- ===================================================================
+       BASE LINK — Robot merkezi (tekerlek ekseninin ortası)
+  ==================================================================== -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <geometry>
+        <!-- Çap ~340mm = 0.34m, yükseklik ~100mm = 0.10m -->
+        <cylinder radius="0.170" length="0.100"/>
+      </geometry>
+      <material name="white">
+        <color rgba="0.9 0.9 0.9 1.0"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.170" length="0.100"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <!-- Midea M7 Pro ağırlığı yaklaşık 3.5 kg -->
+      <mass value="3.5"/>
+      <inertia ixx="0.0252" ixy="0" ixz="0"
+               iyy="0.0252" iyz="0"
+               izz="0.0506"/>
+    </inertial>
+  </link>
+
+  <!-- ===================================================================
+       BASE FOOTPRINT (Nav2 için düzlemsel referans)
+  ==================================================================== -->
+  <link name="base_footprint"/>
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0.036" rpy="0 0 0"/>
+    <!-- z = wheel_radius ≈ 0.036m (tahmini) -->
+  </joint>
+
+  <!-- ===================================================================
+       SOL TEKERLEK
+       Kaynak: m7_wheel_distance=0.2342m → y = +0.1171m
+  ==================================================================== -->
+  <link name="left_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <!-- wheel_radius ≈ 36mm, genişlik ~30mm (tahmini) -->
+        <cylinder radius="0.036" length="0.030"/>
+      </geometry>
+      <material name="black">
+        <color rgba="0.1 0.1 0.1 1.0"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder radius="0.036" length="0.030"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.3"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0"
+               iyy="0.0001" iyz="0"
+               izz="0.0002"/>
+    </inertial>
+  </link>
+
+  <joint name="left_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="left_wheel"/>
+    <!-- m7_wheel_distance=0.2342m → y = 0.2342/2 = 0.1171m -->
+    <origin xyz="0 0.1171 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <dynamics damping="0.1" friction="0.1"/>
+  </joint>
+
+  <!-- ===================================================================
+       SAĞ TEKERLEK
+  ==================================================================== -->
+  <link name="right_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder radius="0.036" length="0.030"/>
+      </geometry>
+      <material name="black">
+        <color rgba="0.1 0.1 0.1 1.0"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder radius="0.036" length="0.030"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.3"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0"
+               iyy="0.0001" iyz="0"
+               izz="0.0002"/>
+    </inertial>
+  </link>
+
+  <joint name="right_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="right_wheel"/>
+    <!-- m7_wheel_distance=0.2342m → y = -0.2342/2 = -0.1171m -->
+    <origin xyz="0 -0.1171 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <dynamics damping="0.1" friction="0.1"/>
+  </joint>
+
+  <!-- ===================================================================
+       CASTER (Ön/Arka yardımcı tekerlek — pasif)
+  ==================================================================== -->
+  <link name="caster_wheel">
+    <visual>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+      <material name="gray">
+        <color rgba="0.5 0.5 0.5 1.0"/>
+      </material>
+    </visual>
+    <collision>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.05"/>
+      <inertia ixx="0.000003" ixy="0" ixz="0"
+               iyy="0.000003" iyz="0"
+               izz="0.000003"/>
+    </inertial>
+  </link>
+
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_wheel"/>
+    <origin xyz="-0.130 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================================
+       LIDAR (LDS — Laser Distance Sensor)
+       Kaynak: config.ini m7_transform_*
+         m7_transform_x=0
+         m7_transform_y=80mm  → robota göre 80mm ileri
+         m7_transform_z=0
+         m7_transform_theta=36.0°
+       
+       laserconfig.ini:
+         OffsetAngle=19.0°
+         OffsetAngle2=-38.717°
+  ==================================================================== -->
+  <link name="laser">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.040" length="0.040"/>
+      </geometry>
+      <material name="blue">
+        <color rgba="0.0 0.4 0.8 1.0"/>
+      </material>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.040" length="0.040"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.1"/>
+      <inertia ixx="0.00001" ixy="0" ixz="0"
+               iyy="0.00001" iyz="0"
+               izz="0.00002"/>
+    </inertial>
+  </link>
+
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser"/>
+    <!--
+      m7_transform_x=0    → x=0.000m
+      m7_transform_y=80mm → y=0.080m (ileri)
+      m7_transform_z=0    → z=0.075m (tahmini yükseklik)
+      m7_transform_theta=36.0° → yaw=0.6283 rad
+      
+      NOT: transform_y orijinal sistemde robotun ileri yönü Y ekseni olabilir.
+      ROS2 REP103'te ileri yön X eksenidir.
+      Bunu x=0.080, y=0 olarak ayarlıyoruz.
+    -->
+    <origin xyz="0.080 0 0.075" rpy="0 0 0.6283"/>
+  </joint>
+
+  <!-- ===================================================================
+       IMU
+  ==================================================================== -->
+  <link name="imu_link">
+    <inertial>
+      <mass value="0.01"/>
+      <inertia ixx="0.000001" ixy="0" ixz="0"
+               iyy="0.000001" iyz="0"
+               izz="0.000001"/>
+    </inertial>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 0.05" rpy="0 0 0"/>
+  </joint>
+
+</robot>

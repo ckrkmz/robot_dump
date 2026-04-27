@@ -1,0 +1,459 @@
+# =============================================================================
+# Midea M7 Pro — ROS2 Nav2 Ana Parametre Dosyası
+# Kaynak: /oem/product/config.ini (robot dosya sistemi dump'ı)
+# Tüm değerler OrijinalROBOT config'inden türetilmiştir.
+# =============================================================================
+
+midea_m7_bringup:
+  ros__parameters:
+    robot_type: "M7Pro"   # robot_type=1 (0:M6, 1:M7, 2:S9, 3:X9)
+
+# =============================================================================
+# ENCODER / ODOMETRI (encoder_node)
+# Kaynak: config.ini satır 12-16, 143-150
+# =============================================================================
+encoder_node:
+  ros__parameters:
+    # Seri port
+    mcu_port:      "/dev/ttyS2"   # mcu_dev_name=/dev/ttyS2
+    mcu_baud:      115200          # mcu_baund=115200
+    mcu_interval:  20              # mcu_interval=20 ms → 50 Hz
+
+    # Encoder katsayıları — BİRİM: mm/pulse, ROS2 için m/pulse kullan
+    # config.ini: m7_mcu_miles_per_left=0.095
+    meters_per_pulse_left:   0.000095   # 0.095 mm/pulse ÷ 1000
+    meters_per_pulse_right:  0.000095   # 0.095 mm/pulse ÷ 1000
+
+    # Kinematik
+    wheel_separation: 0.2342   # m7_wheel_distance=0.2342 m
+    wheel_radius:     0.036    # tahmini — tekerlek çapı ~72mm (doğrulanmalı)
+
+    # TF frame'leri
+    odom_frame:  "odom"
+    base_frame:  "base_link"
+
+# =============================================================================
+# LIDAR (ldlidar_node veya ydlidar_node)
+# Kaynak: config.ini satır 3-9, laserconfig.ini
+# =============================================================================
+lidar_node:
+  ros__parameters:
+    port:       "/dev/ttyS1"    # lidar_dev_name=/dev/ttyS1
+    baud_rate:  115200           # lidar_baund=115200
+    frame_id:   "laser"
+
+    # Menzil (config.ini)
+    range_min:  0.30             # lidar_min_dist=300 mm → 0.30 m
+    range_max:  6.00             # lidar_max_dist=6000 mm → 6.00 m
+
+    # Tarama frekansı
+    # config.ini: lidar_period=150ms → ~6.67 Hz
+    # laserconfig.ini: cur_seq=5.976096 Hz (kalibrasyondan)
+    scan_frequency: 6.0          # cur_seq = 5.976096 ≈ 6.0 Hz
+
+    # Kalibasyon (laserconfig.ini — robotun kendi kalibasyon dosyası)
+    offset_angle:    19.0        # OffsetAngle = 19.000000°
+    offset_angle2:  -38.717026   # OffsetAngle2 = -38.717026°
+
+    # Tam tur tarama
+    angle_min: -3.14159          # -180°
+    angle_max:  3.14159          # +180°
+
+    # Sadece döner lidar — hat lidar yok
+    # lidar_turn_rate=0.1 (config.ini) → spin motor kontrol faktörü
+
+# =============================================================================
+# ROBOT BASE TF (lidar → base_link transform)
+# Kaynak: config.ini satır 162-165
+# m7_transform_x=0, y=80mm, z=0, theta=36.0°
+# =============================================================================
+robot_state_publisher:
+  ros__parameters:
+    # Lidar base_link'e göre konumu:
+    lidar_tf:
+      x:      0.000    # m7_transform_x=0
+      y:      0.080    # m7_transform_y=80 mm → 0.080 m (robot merkezinin 80mm önünde)
+      z:      0.000    # m7_transform_z=0
+      roll:   0.000
+      pitch:  0.000
+      yaw:    0.6283   # m7_transform_theta=36.0° → 36×π/180 ≈ 0.6283 rad
+
+# =============================================================================
+# SLAM TOOLBOX
+# Kaynak: config.ini harita parametrelerinden türetildi
+# =============================================================================
+slam_toolbox:
+  ros__parameters:
+    solver_plugin:        solver_plugins::CeresSolver
+    ceres_linear_solver:  SPARSE_NORMAL_CHOLESKY
+    ceres_preconditioner: SCHUR_JACOBI
+    ceres_trust_strategy: LEVENBERG_MARQUARDT
+
+    odom_frame:   odom
+    map_frame:    map
+    base_frame:   base_link
+    scan_topic:   /scan
+    mode:         mapping   # veya localization
+
+    # Harita parametreleri
+    # config.ini: areasize=4000mm, motion_plan_gridmm=50mm
+    map_update_interval:  5.0
+    resolution:           0.05      # motion_plan_gridmm=50mm → 0.05 m/hücre
+    max_laser_range:      6.0       # location_max_laser_dist=8000mm → sınır 6m (lidar maks)
+    minimum_time_interval: 0.02     # mcu_interval=20ms
+
+    # Grid değerleri (config.ini satır 24-26)
+    # mapValue_occupation=10, mapValue_notprobe=128, mapValue_free=255
+    # SLAM Toolbox bunları dahili yönetir, referans için:
+    # occupied_thresh: 0.65  (10/255 ≈ 0.04 — çok düşük; orijinal sistem farklı ölçek kullanıyor)
+    # free_thresh:     0.25
+
+    use_scan_matching: true
+    use_scan_barycenter: true
+    minimum_travel_distance: 0.05
+    minimum_travel_heading: 0.1
+
+    scan_buffer_size: 10
+    scan_buffer_maximum_scan_distance: 6.0
+    link_match_minimum_response_fine: 0.1
+    link_scan_maximum_distance: 1.5
+    loop_search_maximum_distance: 3.0
+    do_loop_closing: true
+    loop_match_minimum_chain_size: 10
+    loop_match_maximum_variance_coarse: 3.0
+    loop_match_minimum_response_coarse: 0.35
+    loop_match_minimum_response_fine: 0.45
+
+    # Ceres optimizasyon (orijinal sistem Ceres kullanıyor)
+    # Kaynak: laser_slam_allen::mapping_2d::scan_matching::CeresScanMatcher
+    ceres_loss_function: None
+    ceres_dogleg_type: TRADITIONAL_DOGLEG
+    ceres_gradient_tolerance: 1e-10
+    ceres_parameter_tolerance: 1e-8
+    ceres_maximum_iterations: 20
+
+# =============================================================================
+# NAV2 — CONTROLLER SERVER (DWA)
+# Kaynak: config.ini satır 360-386
+# Orijinal robot DWA kullanıyor: use_dwa=1
+# =============================================================================
+controller_server:
+  ros__parameters:
+    controller_frequency:  20.0   # mcu_interval=20ms → 50Hz, controller 20Hz yeterli
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.1
+      movement_time_allowance: 10.0
+
+    general_goal_checker:
+      stateful: True
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.05    # nav_fail_pose_target_dist_threshold=3 cm → 0.03m (biraz gevşet)
+      yaw_goal_tolerance: 0.25
+
+    FollowPath:
+      plugin: "dwb_core::DWBLocalPlanner"
+
+      # Hız limitleri (config.ini satır 368-371)
+      # dwa_min_line_speed_mms=100  → 0.10 m/s
+      # dwa_max_line_speed_mms=300  → 0.30 m/s
+      # dwa_min_angle_speed_mrads=-1000 → -1.0 rad/s
+      # dwa_max_angle_speed_mrads=1000  → +1.0 rad/s
+      min_vel_x:     0.0
+      max_vel_x:     0.30     # dwa_max_line_speed_mms=300 mm/s → 0.30 m/s
+      min_vel_y:     0.0
+      max_vel_y:     0.0
+      max_vel_theta: 1.0      # dwa_max_angle_speed_mrads=1000 mrad/s → 1.0 rad/s
+      min_speed_xy:  0.0
+      max_speed_xy:  0.30
+      min_speed_theta: 0.0
+      acc_lim_x:     1.0      # dwa_line_acc_mmss=1000 mm/s² → 1.0 m/s²
+      acc_lim_y:     0.0
+      acc_lim_theta: 12.0     # dwa_angle_acc_mradss=12000 mrad/s² → 12.0 rad/s²
+      decel_lim_x:  -1.0
+      decel_lim_theta: -12.0
+
+      # Örnekleme çözünürlüğü (config.ini satır 374-375)
+      # dwa_line_speed_resolution=20 mm/s → 0.02 m/s
+      # dwa_angle_speed_resolution=100 mrad/s → 0.1 rad/s
+      vx_samples:    15
+      vy_samples:    1
+      vtheta_samples: 20
+
+      # Simülasyon (config.ini satır 377-379)
+      # dwa_predict_time_length=1.0
+      # dwa_predict_intervel=0.05
+      # dwa_window_length=0.05
+      sim_time:       1.0     # dwa_predict_time_length=1.0 s
+      sim_granularity: 0.05   # dwa_predict_intervel=0.05 s
+      angular_sim_granularity: 0.05
+
+      # Ağırlıklar (config.ini satır 361-366)
+      # dwa_weight_goal_head=0.8
+      # dwa_weight_goal_dist=5.0
+      # dwa_weight_obstacle_dist=0.8
+      # dwa_weight_center_head=1.0
+      # dwa_weight_line_speed=0.6
+      path_distance_bias:   32.0   # dwa_weight_goal_dist=5.0 → DWB ölçeğe çevir
+      goal_distance_bias:   24.0
+      occdist_scale:         0.01
+      forward_point_distance: 0.325
+      stop_time_buffer:      0.2
+      scaling_speed:         0.25
+      max_scaling_factor:    0.2
+      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+      BaseObstacle.scale: 0.02
+      PathAlign.scale:    32.0
+      PathDist.scale:     32.0
+      GoalAlign.scale:    24.0
+      GoalDist.scale:     24.0
+
+      transform_tolerance: 0.2
+      xy_goal_tolerance:   0.05
+      yaw_goal_tolerance:  0.25
+
+# =============================================================================
+# NAV2 — PLANNER SERVER (A*)
+# Kaynak: config.ini satır 137-138
+# path_plan_type=0 → A*, use_dwa=1 → DWA yerel planlayıcı
+# =============================================================================
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 20.0
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: "nav2_navfn_planner/NavfnPlanner"
+      tolerance:      0.5
+      use_astar:      true     # path_plan_type=0 → A*
+      allow_unknown:  true
+
+# =============================================================================
+# NAV2 — COSTMAP (Global)
+# Kaynak: config.ini harita parametrelerinden türetildi
+# =============================================================================
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      update_frequency:   1.0
+      publish_frequency:  1.0
+      global_frame: map
+      robot_base_frame: base_link
+      use_sim_time: false
+
+      # Robot boyutu
+      # motion_plan_radius=170mm → robot yarıçapı 0.17m (çap ~340mm)
+      robot_radius: 0.170    # motion_plan_radius=170 mm → 0.170 m
+
+      # Harita çözünürlüğü
+      # motion_plan_gridmm=50mm → 0.05m/hücre
+      resolution: 0.05       # motion_plan_gridmm=50 mm
+
+      # Harita boyutu
+      # areasize=4000mm → 4m × 4m (yetersiz, 20m kullan)
+      # motion_plan_mapsize=20000mm → 20m × 20m
+      width:  20             # motion_plan_mapsize=20000 mm → 20 m
+      height: 20
+      origin_x: -10.0
+      origin_y: -10.0
+      rolling_window: false
+
+      track_unknown_space: true
+      unknown_cost_value: -1
+
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /scan
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range:  6.0    # lidar_max_dist=6000mm
+          raytrace_min_range:  0.0
+          obstacle_max_range:  5.5
+          obstacle_min_range:  0.0
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        # dwa_obstacle_score_radius=240mm → 0.24m — engel etrafı
+        inflation_radius: 0.30    # motion_plan_radius=170mm + güvenlik marjı
+
+# =============================================================================
+# NAV2 — COSTMAP (Local)
+# Kaynak: config.ini satır 388-395 (LocalPlanMap)
+# =============================================================================
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      update_frequency:   20.0   # mcu_interval=20ms → 50Hz, costmap 20Hz
+      publish_frequency:  10.0
+      global_frame: odom
+      robot_base_frame: base_link
+      use_sim_time: false
+      rolling_window: true
+
+      # LocalPlanMap boyutu
+      # local_plan_map_height=101, local_plan_map_width=101
+      # local_plan_map_resolution=20mm → 0.02m
+      # → harita boyutu = 101 × 0.02m = 2.02m × 2.02m
+      width:      2.02     # local_plan_map_width=101  × 0.020m
+      height:     2.02     # local_plan_map_height=101 × 0.020m
+      resolution: 0.02     # local_plan_map_resolution=20 mm → 0.02 m/hücre
+
+      robot_radius: 0.170  # local_plan_map_robot_radius=170mm
+
+      plugins: ["voxel_layer", "inflation_layer"]
+
+      voxel_layer:
+        plugin: "nav2_costmap_2d::VoxelLayer"
+        enabled: true
+        publish_voxel_map: true
+        origin_z: 0.0
+        z_resolution: 0.05
+        z_voxels: 16
+        max_obstacle_height: 2.0
+        mark_threshold: 0
+        observation_sources: scan
+        scan:
+          topic: /scan
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range: 6.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 5.5
+          obstacle_min_range: 0.0
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.30
+
+# =============================================================================
+# NAV2 — BEHAVIOR SERVER (Recovery davranışları)
+# Kaynak: config.ini stuck detection parametrelerinden ilham alındı
+# =============================================================================
+behavior_server:
+  ros__parameters:
+    costmap_topic: local_costmap/costmap_raw
+    footprint_topic: local_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "back_up", "wait"]
+    spin:
+      plugin: "nav2_behaviors/Spin"
+    back_up:
+      plugin: "nav2_behaviors/BackUp"
+    wait:
+      plugin: "nav2_behaviors/Wait"
+    global_frame: odom
+    robot_base_frame: base_link
+    transform_tolerance: 0.1
+    use_sim_time: false
+    simulate_ahead_time: 2.0
+    max_rotational_vel: 1.0      # dwa_max_angle_speed_mrads=1000 → 1.0 rad/s
+    min_rotational_vel: 0.4
+    rotational_acc_lim: 12.0     # dwa_angle_acc_mradss=12000 → 12.0 rad/s²
+
+# =============================================================================
+# NAV2 — WAYPOINT FOLLOWER
+# =============================================================================
+waypoint_follower:
+  ros__parameters:
+    loop_rate: 20
+    stop_on_failure: false
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: True
+      waypoint_pause_duration: 200
+
+# =============================================================================
+# NAV2 — VELOCITY SMOOTHER
+# Kaynak: DWA hız limitleri
+# =============================================================================
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 20.0
+    scale_velocities: false
+    feedback: "OPEN_LOOP"
+    max_velocity: [0.30, 0.0, 1.0]      # [linear_x, linear_y, angular_z]
+    min_velocity: [-0.30, 0.0, -1.0]
+    max_accel: [1.0, 0.0, 12.0]          # dwa_line_acc_mmss, dwa_angle_acc_mradss
+    max_decel: [-1.0, 0.0, -12.0]
+    odom_topic: "odom"
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0
+
+# =============================================================================
+# AMCl (Lokalizasyon — SLAM yerine kullanılacaksa)
+# Kaynak: config.ini lokalizasyon parametrelerinden türetildi
+# =============================================================================
+amcl:
+  ros__parameters:
+    use_sim_time: false
+    alpha1: 0.2
+    alpha2: 0.2
+    alpha3: 0.2
+    alpha4: 0.2
+    alpha5: 0.2
+    base_frame_id: "base_link"
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+    do_beamskip: false
+    global_frame_id: "map"
+    lambda_short: 0.1
+
+    # Lidar parametreleri
+    laser_likelihood_max_dist: 2.0
+    laser_max_range:  6.0       # lidar_max_dist=6000mm
+    laser_min_range: -1.0
+    laser_model_type: "likelihood_field"
+
+    max_beams: 60
+    max_particles: 2000
+    min_particles: 500
+
+    odom_frame_id: "odom"
+    pf_err: 0.05
+    pf_z: 0.99
+    recovery_alpha_fast: 0.0
+    recovery_alpha_slow: 0.0
+    resample_interval: 1
+
+    # Lokalizasyon kalite eşikleri
+    # location_min_score=110, location_search_dist=2000mm
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    save_pose_rate: 0.5
+
+    sigma_hit: 0.2
+    tf_broadcast: true
+    transform_tolerance: 1.0
+    update_min_a: 0.2
+    update_min_d: 0.25
+    z_hit: 0.5
+    z_max: 0.05
+    z_rand: 0.5
+    z_short: 0.05
+
+    # Arama mesafeleri (location_search_dist=2000mm → 2.0m)
+    scan_topic: scan
