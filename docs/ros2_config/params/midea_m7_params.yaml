@@ -1,0 +1,70 @@
+# Midea M7 Pro — Fiziksel Parametreler
+# Kaynak: /oem/product/config.ini (robot dosya sistemi dump'ı)
+# Konum: docs/ros2_config/params/midea_m7_params.yaml
+
+# ============================================================
+# MCU Seri Port
+# ============================================================
+mcu_baud_rate:     115200         # mcu_baund=115200
+mcu_dev_name:      "/dev/ttyS2"   # mcu_dev_name=/dev/ttyS2
+mcu_interval_ms:   20             # mcu_interval=20 (50Hz)
+
+# ============================================================
+# Tekerlek Geometrisi
+# ============================================================
+wheel_separation:  0.2342         # m — m7_wheel_distance=0.2342 ✅
+wheel_radius:      "TBD"          # m — fiziksel ölçüm gerekiyor (~0.036m tahmin)
+
+meters_per_pulse:
+  left:   0.000095     # m/pulse  (m7_mcu_miles_per_left=0.095 mm/pulse) ✅
+  right:  0.000095     # m/pulse  (m7_mcu_miles_per_right=0.095 mm/pulse) ✅
+
+encoder_resolution_estimate: "~2200-2400 PPR (doğrulanmalı)"
+
+# ============================================================
+# Lidar Seri Port
+# ============================================================
+lidar_baud_rate:   115200         # lidar_baund=115200
+lidar_dev_name:    "/dev/ttyS1"   # lidar_dev_name=/dev/ttyS1
+lidar_period_ms:   150            # lidar_period=150
+lidar_min_dist_mm: 300            # lidar_min_dist=300
+lidar_max_dist_mm: 6000           # lidar_max_dist=6000
+
+# ============================================================
+# Lidar → Robot Transform (TF) — M7 Pro
+# ============================================================
+lidar_transform:
+  x:      0.000          # m  (m7_transform_x=0)
+  y:      0.080          # m  (m7_transform_y=80 mm) ✅
+  z:      0.000          # m  (z yüksekliği tahmini ~0.075m)
+  theta:  36.0           # derece  (m7_transform_theta=36.0) ✅
+
+# ============================================================
+# DWA Yerel Planlayıcı
+# ============================================================
+dwa:
+  min_linear_speed_mms:    100      # 0.1 m/s
+  max_linear_speed_mms:    300      # 0.3 m/s
+  min_angular_speed_mrads: -1000    # ≈ -57.3 deg/s
+  max_angular_speed_mrads:  1000    # ≈ +57.3 deg/s
+  linear_acc_mmss:         1000     # 1.0 m/s²
+  angular_acc_mradss:      12000    # 12.0 rad/s²
+  predict_time_s:          1.0
+  predict_interval_s:      0.05
+  obstacle_radius_mm:      240
+
+# ============================================================
+# Hareket Planlayıcı
+# ============================================================
+motion_plan_grid_mm:        50     # grid hücresi 50mm
+motion_plan_radius_mm:      170    # robot yarıçapı 170mm
+motion_plan_brush_width_mm: 160    # fırça genişliği 160mm
+motion_plan_map_size_mm:    20000  # harita 20m x 20m
+
+# ============================================================
+# Harita Grid Değerleri
+# ============================================================
+map:
+  cell_value_occupied:   10
+  cell_value_unknown:   128
+  cell_value_free:      255
